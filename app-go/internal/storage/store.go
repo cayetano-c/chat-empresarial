@@ -17,8 +17,8 @@ type MessageStore interface {
 }
 
 type Store struct {
-	mu       sync.Mutex 
-	path     string     
+	mu       sync.Mutex
+	path     string
 	messages []models.Message
 	nextID   int
 }
@@ -102,8 +102,14 @@ func (s *Store) guardar() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
 		return fmt.Errorf("no se pudo crear la carpeta de datos: %v", err)
 	}
-	if err := os.WriteFile(s.path, data, 0o644); err != nil {
-		return fmt.Errorf("no se pudo escribir %s: %v", s.path, err)
+	
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return fmt.Errorf("no se pudo escribir %s: %v", tmp, err)
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("no se pudo reemplazar %s: %v", s.path, err)
 	}
 	return nil
 }

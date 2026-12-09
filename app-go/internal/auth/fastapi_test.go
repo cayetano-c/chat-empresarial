@@ -58,7 +58,6 @@ func TestFastAPIValidate(t *testing.T) {
 	if _, err := a.Validate(""); !errors.Is(err, auth.ErrInvalidToken) {
 		t.Fatalf("token vacío: error = %v", err)
 	}
-	// Un error 500 del servicio no es culpa del token: es "no disponible".
 	if _, err := a.Validate("roto"); !errors.Is(err, auth.ErrUnavailable) {
 		t.Fatalf("respuesta 500: error = %v", err)
 	}

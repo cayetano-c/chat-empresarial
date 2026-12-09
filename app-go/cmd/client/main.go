@@ -1,5 +1,3 @@
-// Cliente de consola del chat empresarial. Se ejecuta como un proceso
-// independiente y se conecta al servidor por HTTP/JSON.
 package main
 
 import (
@@ -54,9 +52,7 @@ func main() {
 	}
 }
 
-// session muestra el menú mientras el usuario tiene la sesión abierta.
-// Los mensajes nuevos se consultan en segundo plano (goroutine) para que
-// el menú no se congele esperando al servidor.
+
 func session(client *apiclient.Client, input *bufio.Reader) {
 	var expired atomic.Bool // lo activa la consulta en segundo plano si la sesión vence
 	ctx, cancel := context.WithCancel(context.Background())
@@ -99,7 +95,6 @@ func session(client *apiclient.Client, input *bufio.Reader) {
 	}
 }
 
-// pollMessages consulta cada 3 segundos si hay mensajes nuevos y los muestra.
 func pollMessages(ctx context.Context, client *apiclient.Client, expired *atomic.Bool) {
 	ticker := time.NewTicker(3 * time.Second)
 	defer ticker.Stop()
@@ -134,8 +129,6 @@ func pollMessages(ctx context.Context, client *apiclient.Client, expired *atomic
 	}
 }
 
-// reportError muestra el error. Devuelve true si la sesión ya no es válida
-// (401), para que el menú vuelva al inicio de sesión.
 func reportError(err error) (expired bool) {
 	if apiclient.IsUnauthorized(err) {
 		fmt.Println("Tu sesión venció o ya no es válida. Inicia sesión de nuevo.")
@@ -156,7 +149,6 @@ func sendMessage(client *apiclient.Client, input *bufio.Reader) (expired bool) {
 	return false
 }
 
-// showHistory muestra el historial por páginas de 50 mensajes.
 func showHistory(client *apiclient.Client, input *bufio.Reader) (expired bool) {
 	with, _ := prompt(input, "Conversación con: ")
 	for page := 1; ; page++ {
@@ -183,7 +175,6 @@ func showHistory(client *apiclient.Client, input *bufio.Reader) (expired bool) {
 	}
 }
 
-// prompt muestra un texto y lee una línea. ok es false si se cerró la entrada (Ctrl+D).
 func prompt(input *bufio.Reader, label string) (string, bool) {
 	fmt.Print(label)
 	line, err := input.ReadString('\n')
@@ -193,9 +184,6 @@ func prompt(input *bufio.Reader, label string) (string, bool) {
 	return strings.TrimSpace(line), true
 }
 
-// promptPassword lee la contraseña sin mostrarla en pantalla.
-// Si la entrada no es una terminal (por ejemplo, una prueba con datos
-// redirigidos), la lee como una línea normal.
 func promptPassword(input *bufio.Reader, label string) (string, bool) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {

@@ -44,7 +44,6 @@ func (h *Handler) protected(method string, next func(w http.ResponseWriter, r *h
 				writeError(w, http.StatusUnauthorized, err.Error())
 				return
 			}
-			// El servicio de autenticación no respondió: no es culpa del cliente.
 			log.Printf("servicio de autenticación: %v", err)
 			writeError(w, http.StatusServiceUnavailable, "el servicio de autenticación no está disponible")
 			return

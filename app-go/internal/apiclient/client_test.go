@@ -21,7 +21,6 @@ import (
 	"github.com/cayetano-c/chat-empresarial/app-go/internal/storage"
 )
 
-// newServer levanta un servidor de prueba real (con handlers, servicio y almacén).
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "users.json")
@@ -131,8 +130,6 @@ func TestServerDown(t *testing.T) {
 	}
 }
 
-// newFakeAuth simula el servicio FastAPI: acepta a "ana" con la contraseña indicada
-// y cuenta cuántas veces se llamó a /auth/logout.
 func newFakeAuth(t *testing.T, password string) (*httptest.Server, *int32) {
 	t.Helper()
 	var logouts int32
@@ -166,7 +163,6 @@ func TestLoginWithAuthService(t *testing.T) {
 	fake, logouts := newFakeAuth(t, password)
 	c := apiclient.NewWithAuth(chat.URL, fake.URL)
 
-	// Credenciales inválidas: el servicio las rechaza y no queda sesión.
 	err := c.Login("ana", "otra-cosa")
 	var apiErr *apiclient.APIError
 	if !errors.As(err, &apiErr) || apiErr.Status != 401 {
@@ -179,7 +175,6 @@ func TestLoginWithAuthService(t *testing.T) {
 		t.Fatal("sin contraseña debería dar error")
 	}
 
-	// Credenciales válidas: se recibe el token y se accede a un recurso protegido.
 	if err := c.Login("ana", password); err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +185,6 @@ func TestLoginWithAuthService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Al cerrar sesión se avisa al servicio de autenticación.
 	c.Logout()
 	if got := atomic.LoadInt32(logouts); got != 1 {
 		t.Fatalf("llamadas a /auth/logout = %d, esperado 1", got)

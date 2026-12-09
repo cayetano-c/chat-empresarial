@@ -7,14 +7,11 @@ import (
 
 var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,20}$`)
 
-// User representa a un empleado que participa en el chat.
-// Sus campos no son exportados: solo se modifican mediante métodos.
 type User struct {
 	username    string
 	displayName string
 }
 
-// NewUser es el constructor: garantiza que un User siempre tenga un estado válido.
 func NewUser(username, displayName string) (*User, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
 	displayName = strings.TrimSpace(displayName)

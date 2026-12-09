@@ -13,19 +13,16 @@ import (
 	"github.com/cayetano-c/chat-empresarial/app-go/internal/services"
 )
 
-// Handler recibe las peticiones HTTP del cliente, las pasa al servicio y
-// traduce el resultado a una respuesta JSON con su código HTTP.
+
 type Handler struct {
 	svc   *services.ChatService
 	users auth.Authenticator
 }
 
-// New es el constructor del Handler.
 func New(svc *services.ChatService, users auth.Authenticator) *Handler {
 	return &Handler{svc: svc, users: users}
 }
 
-// Routes registra los endpoints de la API.
 func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/mensajes", h.protected(http.MethodPost, h.sendMessage))
@@ -34,8 +31,6 @@ func (h *Handler) Routes() http.Handler {
 	return mux
 }
 
-// protected envuelve un endpoint: comprueba el método HTTP y el token
-// antes de ejecutarlo, y le entrega el nombre del usuario autenticado.
 func (h *Handler) protected(method string, next func(w http.ResponseWriter, r *http.Request, user string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != method {
@@ -45,14 +40,19 @@ func (h *Handler) protected(method string, next func(w http.ResponseWriter, r *h
 		}
 		user, err := h.users.Validate(bearerToken(r))
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, err.Error())
+			if errors.Is(err, auth.ErrInvalidToken) {
+				writeError(w, http.StatusUnauthorized, err.Error())
+				return
+			}
+			// El servicio de autenticación no respondió: no es culpa del cliente.
+			log.Printf("servicio de autenticación: %v", err)
+			writeError(w, http.StatusServiceUnavailable, "el servicio de autenticación no está disponible")
 			return
 		}
 		next(w, r, user)
 	}
 }
 
-// sendMessage atiende POST /api/mensajes (CU-02).
 func (h *Handler) sendMessage(w http.ResponseWriter, r *http.Request, user string) {
 	var req struct {
 		To   string `json:"to"`
@@ -72,7 +72,6 @@ func (h *Handler) sendMessage(w http.ResponseWriter, r *http.Request, user strin
 	writeJSON(w, http.StatusCreated, msg)
 }
 
-// newMessages atiende GET /api/mensajes/nuevos?desde=ID (RF-02).
 func (h *Handler) newMessages(w http.ResponseWriter, r *http.Request, user string) {
 	afterID := 0
 	if v := r.URL.Query().Get("desde"); v != "" {
@@ -86,7 +85,6 @@ func (h *Handler) newMessages(w http.ResponseWriter, r *http.Request, user strin
 	writeJSON(w, http.StatusOK, h.svc.NewMessages(user, afterID))
 }
 
-// history atiende GET /api/historial?con=usuario&pagina=N (CU-03).
 func (h *Handler) history(w http.ResponseWriter, r *http.Request, user string) {
 	with := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("con")))
 	if with == "" {
@@ -111,7 +109,6 @@ func (h *Handler) history(w http.ResponseWriter, r *http.Request, user string) {
 	writeJSON(w, http.StatusOK, msgs)
 }
 
-// bearerToken lee el token del encabezado "Authorization: Bearer <token>".
 func bearerToken(r *http.Request) string {
 	const prefix = "Bearer "
 	header := r.Header.Get("Authorization")
@@ -121,7 +118,6 @@ func bearerToken(r *http.Request) string {
 	return strings.TrimSpace(strings.TrimPrefix(header, prefix))
 }
 
-// writeServiceError convierte un error del servicio en el código HTTP adecuado.
 func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, services.ErrUserNotFound):

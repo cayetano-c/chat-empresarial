@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -133,5 +134,26 @@ func TestMethodNotAllowed(t *testing.T) {
 	rec := do(t, h, http.MethodGet, "/api/mensajes", "demo-ana", "")
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("código = %d, esperado 405", rec.Code)
+	}
+}
+
+type unavailableAuth struct{}
+
+func (unavailableAuth) Validate(string) (string, error) {
+	return "", fmt.Errorf("%w: sin conexión", auth.ErrUnavailable)
+}
+func (unavailableAuth) UserExists(string) bool { return false }
+
+func TestAuthServiceUnavailable(t *testing.T) {
+	st, err := storage.NewStore("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var down auth.Authenticator = unavailableAuth{}
+	h := handlers.New(services.NewChatService(st, down), down).Routes()
+
+	rec := do(t, h, http.MethodGet, "/api/mensajes/nuevos", "cualquier-token", "")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("código = %d, esperado 503 (%s)", rec.Code, rec.Body.String())
 	}
 }

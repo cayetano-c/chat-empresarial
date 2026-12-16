@@ -21,7 +21,7 @@ Para resolverlo proponemos un chat empresarial interno y cerrado, para una empre
 - **Servicio de autenticación en FastAPI:** Comprueba usuario y contraseña, entrega el token de sesión y lo valida.
 
 Los componentes se comunican por HTTP con datos en JSON y funcionan sobre una red de dos sedes, con un router OpenWrt (Raspberry Pi) en cada una, VLAN separadas (10 Usuarios, 20 Servidores, 30 Invitados y 99 Administración), OSPF sobre un enlace Wi-Fi compartido y direccionamiento VLSM desde 10.10.0.0/16.
-En el prototipo de la semana 10 están implementados el envío y recepción de mensajes y el historial por páginas. La autenticación está simulada con usuarios de prueba, a la espera del servicio FastAPI, y el registro de datos de uso (RF-05) queda pendiente.
+En la versión final están implementados el inicio y cierre de sesión con el servicio FastAPI (contraseñas con Argon2id y tokens JWT), el envío y la recepción de mensajes, el historial por páginas y el registro de uso (RF-05) en la tabla `usage_log`. El modo de prueba con usuarios simulados se conserva solo para ejecutar el chat sin FastAPI.
 Cliente (Go) ──1. usuario y contraseña──▶ FastAPI (:8000)
      │       ◀──2. token JWT─────────────┘        ▲
      │                                            │ 4. ¿token válido? ¿usuario existe?
@@ -37,7 +37,9 @@ RF-02 Recibir mensajes nuevos	El cliente consulta GET /api/mensajes/nuevos cada 
 RF-05 Registro de uso	FastAPI guarda cada inicio de sesión, intento fallido y cierre en la tabla usage_log
 
 ## Funcionalidades
-Inicio y cierre de sesión en el cliente, con usuarios y token de prueba (simulados).
+Inicio y cierre de sesión con usuario y contraseña reales, validados por el servicio FastAPI (token JWT; la sesión vence a los 30 minutos sin actividad).
+Bloqueo de la cuenta tras 5 intentos fallidos y límite de 100 intentos por minuto por IP.
+Registro de uso (inicios, intentos fallidos, bloqueos y cierres de sesión) en la tabla usage_log.
 Envío de mensajes de texto entre dos usuarios registrados.
 Recepción de mensajes nuevos
 Historial de una conversación, por páginas de 50 mensajes y ordenado por fecha.
@@ -154,7 +156,7 @@ pytest
 
 ## Datos de Prueba
 app-go/data/users.json: tres usuarios registrados, ana, luis y marta.
-En el prototipo el token de cada usuario es demo- más su nombre (por ejemplo demo-ana). No son credenciales reales: es una simulación temporal que se reemplazará por el servicio FastAPI.
+Solo se usan en el modo de prueba (sin `-auth-url`): el token de cada usuario es demo- más su nombre (por ejemplo demo-ana). No son credenciales reales. En el modo normal los usuarios se crean con `auth-service/scripts/create_user.py`.
 
 ## API
  **Servidor de chat** (todas las rutas exigen `Authorization: Bearer <token>`)
@@ -239,6 +241,26 @@ Interfaces pequeñas donde separan responsabilidades: MessageStore y Authenticat
 Manejo explícito de errores con el tipo error, sin panic.
 Concurrencia: sync.Mutex en el almacén y una goroutine en el cliente.
 
+## Despliegue en las dos sedes (laboratorio)
+
+En el laboratorio, el servidor de chat y FastAPI corren en una laptop de la VLAN 20 de la Sede A con IP fija (10.10.20.2 para el chat y 10.10.20.3 para FastAPI, máscara 255.255.255.240, puerta de enlace 10.10.20.14). Los clientes se conectan en la VLAN 10 de cualquiera de las dos sedes y reciben su IP por DHCP:
+
+```
+.\client.exe -host 10.10.20.2 -port 8080 -auth-url http://10.10.20.3:8000
+```
+
+La configuración de los routers y switches del laboratorio viene del kit de infraestructura compartido del curso (v5.1) y no se publica porque contiene contraseñas. La topología implementada está en `network/diagrams/Implemented-Topology-Lab.png`.
+
+## Análisis estadístico
+
+La carpeta `research/` contiene los scripts para medir los tiempos de respuesta (`medir_tiempos.ps1` y `medir_tiempos.sh`), exportar el registro de uso (`exportar_registros.py`) y analizar los datos (`analisis.py`), el conjunto de datos medido (`research/data/piloto_local.csv`) y sus resultados (`research/results/`). Las instrucciones están en `research/README.md`.
+
+## Documentos
+
+- Presentación de la defensa: `docs/G6_Defense_Presentation.pdf`
+- Informe estadístico: `docs/Informe_Estadistica_Chat_Empresarial_G6.pdf`
+- Informe final del proyecto: `docs/G6_Final_Report.docx`
+
 ## Video
 https://drive.google.com/file/d/1Yzkld3M9PBMLDh9iN60PnWhdQPSzVp1O/view
 https://drive.google.com/file/d/1ZV4PqNrcFLGNOaluqNKmE9oRu0QNwYyP/view?usp=sharing
@@ -277,4 +299,4 @@ Escribí las pruebas para apiclient y handlers.
 ## Créditos, licencia y uso de inteligencia artificial
 Licencia: MIT (ver LICENSE).
 Referencias del análisis del problema: Chui et al. (2012), McKinsey Global Institute; Guthkelch (2025), The HR Director (detalle en el documento de docs/).
-Uso de IA: Se utilizó Claude (Anthropic) como asistente durante el desarrollo del prototipo de la semana 10. Claude ayudó a proponer la estructura de carpetas y la división en paquetes, generó borradores y correciones del código en Go, y explicó conceptos de Go (structs, constructores, interfaces, concurrencia). El equipo revisó el código, lo ejecutó, corrió las pruebas y probó el funcionamiento manualmente con el servidor y varios clientes.
+Uso de IA: Se utilizó Claude (Anthropic) como asistente durante todo el proyecto. Claude ayudó a proponer la estructura de carpetas y la división en paquetes, generó borradores y correciones del código en Go, explicó conceptos de Go (structs, constructores, interfaces, concurrencia) y de redes, y ayudó a redactar y revisar documentos, scripts de medición y el informe final. El equipo revisó el código, lo ejecutó, corrió las pruebas y probó el funcionamiento manualmente con el servidor y varios clientes.
